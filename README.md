@@ -1,29 +1,70 @@
-# Ohjelmointi
+# Työstöäänen tallennus kameran värintunnistuksella
 
-## Python-ohjelmoinnin perusteet automaatiotekniikan opiskelijoille
+Python-sovellus tallentaa mikrofonin ääntä, kun kamera tunnistaa valitun värimerkin rajatulla kuva-alueella. Sovellus tallentaa äänen paikallisesti WAV-tiedostoon ja kirjaa tallennuksen tiedot CSV-lokiin.
 
-# PLC-ohjelmointi
+## Tuottavuuspilotti
 
-## Simulaattori PLC-ohjelmoinnin opetukseen
+SEAMKin vAI:lla tuottavuutta? -hankkeessa selvitettiin, voisiko jyrsinterän kulumista arvioida työstöäänen perusteella. Tässä repossa julkaistaan pilotin datankeruuprototyyppi. Tallennettuja WAV-tiedostoja voidaan käyttää myöhemmässä äänianalyysissä.
 
-https://github.com/SeAMKedu/UnitySimulator.git
+[Pilotin raportti – Jyrsinterän kunnon arviointi työstöäänen perusteella (PDF)](https://projektit.seamk.fi/app/uploads/2026/12/Riikku-Rakenteet-pilotin-raportti-julkaisuversio.pdf)
 
-### Markdown
+## Hanketiedot
 
-Markdown is a lightweight and easy-to-use syntax for styling your writing. It includes conventions for
+| | |
+| --- | --- |
+| Hanke | vAI:lla tuottavuutta? |
+| Rahoitus | Euroopan unionin osarahoittama. Euroopan aluekehitysrahasto (EAKR), Etelä-Pohjanmaan liitto. |
+| Päätoteuttaja | Seinäjoen Ammattikorkeakoulu Oy |
+| Osatoteuttajat | Tampereen korkeakoulusäätiö sr ja Vaasan yliopisto |
+| Aikataulu | 1.8.2024–31.12.2026 |
 
-```python
-Syntax highlighted code block
-for i in range(5):
-    print(str(i))
+[Hankkeen verkkosivut](https://projektit.seamk.fi/alykkaat-teknologiat/vailla-tuottavuutta/)
+
+## Toimintaperiaate
+
+OpenCV etsii kamerakuvasta valittuun HSV-värialueeseen osuvia pikseleitä käyttäjän rajaamalla alueella (ROI). Tallennus käynnistyy oletuksena kolmen peräkkäisen havainnon jälkeen. Tallennus päättyy, kun väri on ollut poissa vähintään sekunnin ja tallennuksen vähimmäiskesto on täyttynyt. Ennen seuraavaa tallennusta ohjelma odottaa, että väri pysyy poissa kymmenen peräkkäisen tarkistuksen ajan.
+
+Ääni tallennetaan oletuksena 48 kHz:n mono-WAV-tiedostoon. Ohjelma yrittää ensin 24-bittistä PCM-tallennusta ja käynnistysvirheen jälkeen 16-bittistä.
+
+## Asennus ja käyttö
+
+Tarvitset Python 3:n ja Tkinterin, graafisen työpöydän, kameran ja mikrofonin. Ohjelma käyttää USB-kameralla OpenCV:tä ja Raspberry Pi:n CSI-kameralla Picamera2:ta.
+
+### Windows ja USB-kamera
+
+Avaa PowerShell repossa ja suorita:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install opencv-python numpy pillow sounddevice soundfile
+.\.venv\Scripts\python.exe tyostoaanen-tallennus.py
 ```
 
-For more details see [GitHub Flavored Markdown](https://guides.github.com/features/mastering-markdown/).
+### Raspberry Pi OS ja CSI-kamera
 
-### Jekyll Themes
+Vaihda skriptin alussa tallennuspoluksi `SAVE_ROOT = "audio"` tai muu hakemisto, johon voit kirjoittaa. Suorita sitten repossa:
 
-Your Pages site will use the layout and styles from the Jekyll theme you have selected in your [repository settings](https://github.com/SeAMKedu/SeAMKedu.github.io/settings). The name of this theme is saved in the Jekyll `_config.yml` configuration file.
+```bash
+sudo apt install python3-picamera2 python3-opencv python3-numpy python3-pil.imagetk python3-tk python3-venv libportaudio2 libsndfile1
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install sounddevice soundfile
+.venv/bin/python tyostoaanen-tallennus.py
+```
 
-### Support or Contact
+[Raspberry Pi:n kameraohje](https://www.raspberrypi.com/documentation/accessories/camera-software.html)
 
-Having trouble with Pages? Check out our [documentation](https://help.github.com/categories/github-pages-basics/) or [contact support](https://github.com/contact) and we’ll help you sort it out.
+### Tallennuksen käynnistäminen
+
+1. Piirrä kameran esikatselukuvaan suorakulmio kohtaan, jossa värimerkki näkyy.
+2. Valitse **Colour**-valikosta merkin väri. **Mask overlay** näyttää osumat punaisella.
+3. Säädä tarvittaessa HSV-rajoja, vähimmäisosuutta (**Min %**), värialueen vähimmäiskokoa (**Blob px**) tai pysäytysviivettä (**Stop s**). Ota muutokset käyttöön painamalla **Apply**.
+4. Varmista, että **Monitoring** on valittuna. **RECORDING** ilmaisee, että ääntä tallennetaan.
+5. Jos tallennus pitää päättää kesken, sulje sovellus ikkunan sulkupainikkeella. **Monitoring**-valinnan poistaminen keskeyttää värintunnistuksen, mutta käynnissä oleva äänitys jatkuu.
+
+### Tallenteet ja lokit
+
+WAV-tiedostot ja `recordings_YYYY-MM-DD.csv` tallennetaan päiväkohtaisiin kansioihin `SAVE_ROOT`-hakemiston alle. CSV-loki sisältää muun muassa tallennuksen aikaleimat, keston, tiedostopolun, koneen nimen ja tunnistusasetukset. Sovellus kirjoittaa `colour_audio_config.json`-asetustiedoston ja `colour_audio_recorder.log`-lokin nykyiseen työhakemistoon. Pidä tallenteet, lokit ja konekohtaiset asetukset paikallisina.
+
+## Pilotin tulokset
+
+Pilotissa toteutettiin erilliset prototyypit työstöäänen tallentamiseen ja analysointiin. Raportin vertailumittauksissa tallennettiin koko työstöjakso ilman kameran ohjaamaa laukaisua. Tässä julkaistu skripti toteuttaa väriohjatun tallennuksen ja tuottaa WAV-aineistoa erillistä analyysiä varten.
